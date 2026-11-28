@@ -30,29 +30,50 @@ export const DecStoryFrame: React.FC<DecStory> = ({id, style, phase, kicker, tit
       {photo && <Img src={staticFile(photo)} style={{position: 'absolute', width: '100%', height: '100%', objectFit: 'cover'}} />}
       {photo && <AbsoluteFill style={{background: 'linear-gradient(rgba(20,53,35,0.75), rgba(20,53,35,0.05) 45%, rgba(20,53,35,0.05) 60%, rgba(20,53,35,0.6))'}} />}
       {!plain && (
-        <div style={{position: 'absolute', top: 240, width: '100%', display: 'flex', justifyContent: 'center'}}>
+        <div style={{position: 'absolute', top: 210, width: '100%', display: 'flex', justifyContent: 'center'}}>
           <div style={{background: th.pillBg, color: th.pillFg, borderRadius: 999, padding: '10px 28px', fontFamily: FONT.body, fontWeight: 800, fontSize: 30, letterSpacing: 3, textTransform: 'uppercase'}}>{phase}</div>
         </div>
       )}
-      <div style={{position: 'absolute', top: plain ? 560 : 330, left: 60, width: 960, textAlign: 'center', color: photo ? '#fff' : th.fg}}>
+      <div style={{position: 'absolute', top: plain ? 560 : 300, left: 60, width: 960, textAlign: 'center', color: photo ? '#fff' : th.fg}}>
         {kicker && <div style={{fontFamily: FONT.body, fontWeight: 800, fontSize: 42, letterSpacing: 2, color: photo ? '#fff' : th.accent, marginBottom: 10}}>{kicker}</div>}
         {title.map((t, i) => (
-          <div key={i} style={{fontFamily: th.font, fontSize: plain ? 130 : t.length > 12 ? 104 : 128, lineHeight: 1.02, color: i % 2 ? (photo ? '#fff' : th.accent) : photo ? '#fff' : th.fg, textTransform: plain ? 'none' : 'uppercase', fontStyle: style === 'gta' ? 'italic' : 'normal', textShadow: photo ? '0 6px 24px rgba(0,0,0,0.5)' : undefined, ...outline}}>{t}</div>
+          <div key={i} style={{fontFamily: th.font, fontSize: plain ? 130 : Math.min(128, Math.floor(940 / (t.length * (th.font === 'Bebas Neue' ? 0.46 : style === 'gta' ? 0.8 : 0.72)))), lineHeight: 1.02, whiteSpace: 'nowrap', color: i % 2 ? (photo ? '#fff' : th.accent) : photo ? '#fff' : th.fg, textTransform: plain ? 'none' : 'uppercase', fontStyle: style === 'gta' ? 'italic' : 'normal', textShadow: photo ? '0 6px 24px rgba(0,0,0,0.5)' : undefined, ...outline}}>{t}</div>
         ))}
         {sub && <div style={{marginTop: 18, fontFamily: FONT.body, fontWeight: 800, fontSize: 46, color: photo ? '#fff' : th.fg}}>{sub}</div>}
       </div>
-      {products.map((p, i) => (
-        <Img key={i} src={staticFile(p.src)} style={{position: 'absolute', left: p.x, top: p.y, height: p.h, maxWidth: 520, objectFit: 'contain', transform: `translateX(-50%) rotate(${p.rot ?? 0}deg)`, filter: 'drop-shadow(0 0 2px rgba(31,74,50,0.35)) drop-shadow(0 24px 24px rgba(31,74,50,0.28))'}} />
-      ))}
+      {products.length > 0 && (() => {
+        // Products sit on one rounded stage card right under the headline and fill it: no floating cut-outs.
+        const top = 300 + (kicker ? 62 : 0) + title.reduce((a, t) => a + Math.min(128, Math.floor(940 / (t.length * (th.font === 'Bebas Neue' ? 0.46 : style === 'gta' ? 0.8 : 0.72)))) * 1.02, 0) + (sub ? 76 : 0) + 40;
+        // frames that carry an Instagram sticker (poll, quiz, question box, link) keep a band free under the card
+        const sticker = /poll|quiz|question|link|slider|add yours/i.test(phase);
+        const bottom = sticker ? 1300 : 1530;
+        const n = products.length;
+        const cols = n === 4 ? 2 : n;
+        const rows = n === 4 ? 2 : 1;
+        const pad = 34, gap = 16;
+        const cw = (920 - pad * 2 - gap * (cols - 1)) / cols;
+        const ch = (bottom - top - pad * 2 - gap * (rows - 1)) / rows;
+        return (
+          <div style={{position: 'absolute', left: 80, top, width: 920, height: bottom - top, borderRadius: 48, background: 'rgba(255,255,255,0.72)', boxShadow: '0 24px 60px rgba(31,74,50,0.12)', border: `3px solid ${L.white}`}}>
+            <div style={{position: 'absolute', left: 120, right: 120, bottom: pad - 6, height: 46, borderRadius: '50%', background: 'rgba(31,74,50,0.10)', filter: 'blur(10px)'}} />
+            {products.map((p, i) => {
+              const c = i % cols, r = Math.floor(i / cols);
+              return (
+                <Img key={i} src={staticFile(p.src)} style={{position: 'absolute', left: pad + c * (cw + gap), top: pad + r * (ch + gap), width: cw, height: ch, objectFit: 'contain', objectPosition: rows === 1 ? '50% 100%' : '50% 50%', filter: 'drop-shadow(0 18px 18px rgba(31,74,50,0.22))'}} />
+              );
+            })}
+          </div>
+        );
+      })()}
       {badge && (
-        <div style={{position: 'absolute', right: 70, top: 690, width: 250, height: 250, borderRadius: 999, background: L.mustard, color: L.forestDeep, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', transform: 'rotate(-10deg)', boxShadow: `0 12px 0 ${L.forest}`, fontFamily: FONT.display}}>
+        <div style={{position: 'absolute', right: 40, top: 560, width: 230, height: 230, zIndex: 5, borderRadius: 999, background: L.mustard, color: L.forestDeep, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', transform: 'rotate(-10deg)', boxShadow: `0 12px 0 ${L.forest}`, fontFamily: FONT.display}}>
           <div style={{fontSize: 30, fontFamily: FONT.body, fontWeight: 800, letterSpacing: 2}}>UP TO</div>
           <div style={{fontSize: 84, lineHeight: 0.95}}>{badge}</div>
           <div style={{fontSize: 30, fontFamily: FONT.body, fontWeight: 800, letterSpacing: 2}}>OFF</div>
         </div>
       )}
-      {note && <div style={{position: 'absolute', top: 1520, left: 80, width: 920, textAlign: 'center', fontFamily: FONT.body, fontWeight: 600, fontSize: 28, color: photo ? '#fff' : th.fg, opacity: 0.85}}>{note}</div>}
-      <Img src={LOGO(th.logo)} style={{position: 'absolute', left: 540, top: 1590, height: 70, transform: 'translateX(-50%)'}} />
+      {note && <div style={{position: 'absolute', top: 1550, left: 80, width: 920, textAlign: 'center', fontFamily: FONT.body, fontWeight: 600, fontSize: 28, color: photo ? '#fff' : th.fg, opacity: 0.85}}>{note}</div>}
+      <Img src={LOGO(photo ? 'white' : th.logo)} style={{position: 'absolute', left: 540, top: 1640, height: 74, transform: 'translateX(-50%)'}} />
     </AbsoluteFill>
   );
 };

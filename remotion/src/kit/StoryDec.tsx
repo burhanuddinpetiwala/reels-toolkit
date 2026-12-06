@@ -45,7 +45,7 @@ export const DecStoryFrame: React.FC<DecStory> = ({id, style, phase, kicker, tit
         // Products sit on one rounded stage card right under the headline and fill it: no floating cut-outs.
         const top = 300 + (kicker ? 62 : 0) + title.reduce((a, t) => a + Math.min(128, Math.floor(940 / (t.length * (th.font === 'Bebas Neue' ? 0.46 : style === 'gta' ? 0.8 : 0.72)))) * 1.02, 0) + (sub ? 76 : 0) + 40;
         // frames that carry an Instagram sticker (poll, quiz, question box, link) keep a band free under the card
-        const sticker = /poll|quiz|question|link|slider|add yours/i.test(phase);
+        const sticker = /poll|quiz|question|link|slider|add yours|countdown|wishlist/i.test(phase);
         const bottom = sticker ? 1300 : 1530;
         const n = products.length;
         const cols = n === 4 ? 2 : n;

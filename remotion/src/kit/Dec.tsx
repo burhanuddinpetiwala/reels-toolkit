@@ -5,7 +5,7 @@
 //   gta     - open-world crime game HUD parody, original art only (gamers)
 //   ugc     - host clips + product reveal stickers (parents, grandparents)
 //   info    - calm animated infographic checklist + host picture-in-picture (benefits holders)
-import React from 'react';
+import React, {createContext, useContext} from 'react';
 import {AbsoluteFill, Img, OffthreadVideo, Sequence, interpolate, random, spring, staticFile, useCurrentFrame, useVideoConfig} from 'remotion';
 import {Captions, CaptionStyle} from '../components/Captions';
 import {VideoData, wt as wtw} from '../components/timeline';
@@ -14,6 +14,14 @@ import {GameReel} from './Game3D';
 import {BrandBG, BgVariant, L, LIGHT_CAPTIONS} from './BrandBG';
 const LOGO = {white: BRAND.logoWhite as string, full: BRAND.logo as string};
 
+/** Season copy (spec.promo). Cyber Week values are the defaults so older specs render unchanged. */
+type Promo = {kicker?: string; big?: string; pct?: string; sub?: string; note?: string; upTo?: string};
+const PromoCtx = createContext<Promo>({});
+const usePromo = () => {
+  const p = useContext(PromoCtx);
+  const pct = p.pct ?? '50%';
+  return {...p, pct, upTo: p.upTo ?? `UP TO ${pct} OFF`};
+};
 const FPS = 30;
 const cl = {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'} as const;
 const fr = (t: number) => Math.round(t * FPS);
@@ -138,6 +146,11 @@ const LIGHT_END: EndTheme = {bg: L.bg, fg: L.ink, accent: L.forest, btnBg: L.for
 const EndCard: React.FC<{at: number; theme: EndTheme; kicker: string; big: string; sub: string; note?: string; products: string[]; button?: string}> = ({at, theme, kicker, big, sub, note, products, button}) => {
   const frame = useCurrentFrame();
   const t = frame / FPS;
+  const pr = useContext(PromoCtx);
+  if (pr.kicker) kicker = pr.kicker;
+  if (pr.big) big = pr.big;
+  if (pr.sub) sub = pr.sub;
+  if (pr.note) note = pr.note;
   if (t < at) return null;
   const s = sp(frame, at, {damping: 14, stiffness: 160, mass: 0.8});
   const wipe = interpolate(frame, [fr(at), fr(at + 0.3)], [0, 100], cl);
@@ -150,10 +163,10 @@ const EndCard: React.FC<{at: number; theme: EndTheme; kicker: string; big: strin
       <div style={{position: 'absolute', top: 530, width: '100%', textAlign: 'center', color: theme.accent, fontFamily: font, fontSize: 170, lineHeight: 1, transform: `scale(${0.6 + 0.4 * s})`}}>{big}</div>
       <div style={{position: 'absolute', top: 720, width: '100%', textAlign: 'center', color: theme.fg, fontFamily: font, fontSize: 64, opacity: s}}>{sub}</div>
       {products.map((p, i) => (
-        <Cut key={i} p={p} x={[270, 540, 810][i] ?? 540} y={830 + (i === 1 ? -20 : 30)} h={i === 1 ? 330 : 270} at={at + 0.15 + i * 0.1} float />
+        <Cut key={i} p={p} x={[270, 540, 810][i] ?? 540} y={830 + (i === 1 ? -20 : 30)} h={i === 1 ? 330 : 270} w={i === 1 ? 380 : 270} at={at + 0.15 + i * 0.1} float />
       ))}
       <TapButton at={at + 0.35} text={button ?? `Shop ${BRAND.domain} →`} bg={theme.btnBg} color={theme.btnFg} y={1180} font={font} radius={theme.radius} border={theme.border} />
-      {note && <div style={{position: 'absolute', top: 1110, width: '100%', textAlign: 'center', color: theme.fg, fontFamily: FONT.body, fontWeight: 700, fontSize: 34, opacity: interpolate(frame, [fr(at + 0.5), fr(at + 0.8)], [0, 0.9], cl)}}>{note}</div>}
+      {note && <div style={{position: 'absolute', top: 1330, left: 80, width: 920, textAlign: 'center', color: theme.fg, fontFamily: FONT.body, fontWeight: 700, fontSize: 30, opacity: interpolate(frame, [fr(at + 0.5), fr(at + 0.8)], [0, 0.9], cl)}}>{note}</div>}
     </AbsoluteFill>
   );
 };
@@ -241,16 +254,17 @@ const GlitchReel: React.FC<{spec: any; d: VideoData}> = ({spec, d}) => {
   const frame = useCurrentFrame();
   const t = frame / FPS;
   const end = d.endCardStart;
-  const items = spec.items as {line: string; label: string; problem?: string; src: string; save: number; h?: number}[];
+  const items = spec.items as {line: string; label: string; problem?: string; src: string; save?: number; tag?: string; tagAt?: At; h?: number}[];
   const hk = spec.hook;
   const gold = L.mustard;
+  const P = usePromo();
   return (
     <AbsoluteFill>
       <GlitchBG />
       <HookClip spec={spec} d={d} />
       {/* hook: WAIT! -> CYBER WEEK -> UP TO 50% OFF */}
       <Show from={0} to={T(d, hk.cyberAt)}>
-        <GlitchText text="WAIT!" at={0.0} size={300} y={620} color={L.forest} burst={0.5} />
+        <GlitchText text={hk.w0 ?? "WAIT!"} at={0.0} size={300} y={620} color={L.forest} burst={0.5} />
         {[...Array(6)].map((_, i) => {
           const it = items[i % items.length];
           const on = Math.floor(frame / 4) % items.length === i;
@@ -258,19 +272,19 @@ const GlitchReel: React.FC<{spec: any; d: VideoData}> = ({spec, d}) => {
         })}
       </Show>
       <Show from={T(d, hk.cyberAt)} to={T(d, hk.upAt)}>
-        <Kinetic text="CYBER WEEK" at={T(d, hk.cyberAt)} y={560} size={210} color={L.forest} />
-        <Kinetic text="JUST DROPPED" at={T(d, hk.cyberAt) + 0.35} y={800} size={110} color={L.mustardDeep} />
+        <Kinetic text={hk.w1 ?? "CYBER WEEK"} at={T(d, hk.cyberAt)} y={560} size={hk.w1size ?? 210} color={L.forest} />
+        <Kinetic text={hk.w2 ?? "JUST DROPPED"} at={T(d, hk.cyberAt) + 0.35} y={800} size={hk.w2size ?? 110} color={L.mustardDeep} />
       </Show>
       <Show from={T(d, hk.upAt)} to={T(d, [items[0].line])}>
         <GlitchText text="UP TO" at={T(d, hk.upAt)} size={130} y={420} color={L.forest} />
-        <GlitchText text="50%" at={T(d, hk.upAt) + 0.15} size={380} y={560} color={L.forest} burst={0.6} />
+        <GlitchText text={P.pct} at={T(d, hk.upAt) + 0.15} size={380} y={560} color={L.forest} burst={0.6} />
         <GlitchText text="OFF" at={T(d, hk.upAt) + 0.3} size={200} y={950} color={L.forest} />
       </Show>
       {/* category list */}
       {items.map((it, i) => {
         const a = T(d, [it.line]);
         const b = i + 1 < items.length ? T(d, [items[i + 1].line]) : end;
-        const sAt = T(d, [it.line, '$']);
+        const sAt = it.save ? T(d, [it.line, '$']) : it.tagAt ? T(d, it.tagAt) : T(d, [it.line]) + 0.7;
         return (
           <Show key={it.line} from={a} to={b}>
             {(() => {
@@ -283,10 +297,10 @@ const GlitchReel: React.FC<{spec: any; d: VideoData}> = ({spec, d}) => {
                 </>
               );
             })()}
-            <div style={{position: 'absolute', top: 1085, width: '100%', textAlign: 'center', zIndex: 33}}>
+            <div style={{position: 'absolute', top: 1040, width: '100%', textAlign: 'center', zIndex: 33}}>
               {t >= sAt && (
                 <div style={{display: 'inline-flex', alignItems: 'center', gap: 18, transform: `scale(${slam(frame, sAt, 1.6 + i * 0.15).s}) rotate(${-2 - i}deg)`, opacity: slam(frame, sAt).o, background: L.forest, color: L.cream, fontFamily: FONT.display, fontSize: 84, padding: '6px 34px 10px', borderRadius: 14, boxShadow: `8px 8px 0 ${L.mustard}`}}>
-                  SAVE UP TO <Odo value={it.save} at={sAt} h={96} />
+                  {it.save ? <>SAVE UP TO <Odo value={it.save} at={sAt} h={96} /></> : (it.tag ?? P.upTo)}
                 </div>
               )}
             </div>
@@ -582,7 +596,8 @@ const GtaReel: React.FC<{spec: any; d: VideoData}> = ({spec, d}) => {
 // ---------- 5. UGC host + reveal ----------
 const Clip: React.FC<{p: string; from: number; to: number; startFrom?: number; zoom?: number}> = ({p, from, to, startFrom = 0, zoom = 1.0}) => {
   const frame = useCurrentFrame();
-  const z = zoom + interpolate(frame, [fr(from), fr(to)], [0, 0.06], cl);
+  const z = zoom + interpolate(frame, [fr(from), fr(to) + 1], [0, 0.06], cl);
+  if (fr(to) <= fr(from)) return null;
   return (
     <Sequence from={fr(from)} durationInFrames={Math.max(1, fr(to) - fr(from))}>
       <AbsoluteFill style={{overflow: 'hidden'}}>
@@ -611,6 +626,7 @@ const UgcReel: React.FC<{spec: any; d: VideoData}> = ({spec, d}) => {
   const end = d.endCardStart;
   const revT = T(d, spec.revealAt), featT = T(d, ['feat']), offT = T(d, ['offer']);
   const c = spec.clips;
+  const P = usePromo();
   return (
     <AbsoluteFill style={{background: L.bg}}>
       <Clip p={c.hook} from={0} to={T(d, ['reveal'])} />
@@ -622,22 +638,22 @@ const UgcReel: React.FC<{spec: any; d: VideoData}> = ({spec, d}) => {
         <AbsoluteFill style={{background: 'repeating-conic-gradient(from 0deg at 50% 45%, rgba(31,74,50,0.05) 0deg 8deg, transparent 8deg 16deg)', transform: `rotate(${t * 12}deg) scale(1.6)`}} />
         <Punch at={revT} to={1.08}><Cut p={spec.product} x={540} y={430} h={720} at={revT} /></Punch>
         <Confetti at={revT} />
-        <Pill text="3-in-1" at={revT + 0.3} x={110} y={330} bg={L.forest} color={L.cream} size={60} rot={-6} />
-        {spec.chips.map((ch: any, i: number) => <Pill key={ch.text} text={ch.text} at={T(d, ch.at)} x={i % 2 ? 470 : 90} y={1010 + i * 96} bg={L.white} color={L.forest} size={44} rot={i % 2 ? 3 : -3} />)}
+        {spec.badge !== "" && <Pill text={spec.badge ?? "3-in-1"} at={revT + 0.3} x={110} y={330} bg={L.forest} color={L.cream} size={60} rot={-6} />}
+        {spec.chips.map((ch: any, i: number) => <Pill key={ch.text} text={ch.text} at={T(d, ch.at)} x={i % 2 ? 470 : 90} y={960 + i * 88} bg={L.white} color={L.forest} size={44} rot={i % 2 ? 3 : -3} />)}
       </Show>
       <Clip p={c.react} from={offT} to={end} startFrom={c.reactStart ?? 0} />
       <Show from={offT} to={end}>
         <AbsoluteFill style={{background: 'linear-gradient(transparent 55%, rgba(0,0,0,0.5))'}} />
-        <div style={{position: 'absolute', left: 540, top: 330, transform: `translateX(-50%) scale(${sp(frame, offT)}) rotate(-4deg)`, background: L.forest, color: L.cream, fontFamily: FONT.display, fontSize: 96, padding: '10px 40px', borderRadius: 20, whiteSpace: 'nowrap', zIndex: 40}}>UP TO 50% OFF</div>
-        {t >= T(d, ['offer', '$']) && <div style={{position: 'absolute', left: 540, top: 490, transform: `translateX(-50%) scale(${slam(frame, T(d, ['offer', '$']), 1.7).s})`, background: L.mustard, color: L.forestDeep, fontFamily: FONT.display, fontSize: 52, padding: '10px 32px', borderRadius: 999, whiteSpace: 'nowrap', display: 'flex', gap: 12, alignItems: 'center', zIndex: 41}}>Save up to <Odo value={spec.save} at={T(d, ['offer', '$'])} h={62} /> on ride-ons</div>}
-        <Img src={src(spec.product)} style={{position: 'absolute', right: 140, top: 900, height: 280, transform: `scale(${sp(frame, offT + 0.3)})`, filter: 'drop-shadow(0 0 0 #fff) drop-shadow(0 12px 18px rgba(0,0,0,0.4))', zIndex: 39}} />
+        <div style={{position: 'absolute', left: 540, top: 330, transform: `translateX(-50%) scale(${sp(frame, offT)}) rotate(-4deg)`, background: L.forest, color: L.cream, fontFamily: FONT.display, fontSize: 96, padding: '10px 40px', borderRadius: 20, whiteSpace: 'nowrap', zIndex: 40}}>{P.upTo}</div>
+        {spec.save && t >= T(d, ['offer', '$']) && <div style={{position: 'absolute', left: 540, top: 490, transform: `translateX(-50%) scale(${slam(frame, T(d, ['offer', '$']), 1.7).s})`, background: L.mustard, color: L.forestDeep, fontFamily: FONT.display, fontSize: 52, padding: '10px 32px', borderRadius: 999, whiteSpace: 'nowrap', display: 'flex', gap: 12, alignItems: 'center', zIndex: 41}}>Save up to <Odo value={spec.save} at={T(d, ['offer', '$'])} h={62} /> on ride-ons</div>}
+        <Img src={src(spec.offerProduct ?? spec.product)} style={{position: 'absolute', right: 140, top: 900, height: 280, transform: `scale(${sp(frame, offT + 0.3)})`, filter: 'drop-shadow(0 0 0 #fff) drop-shadow(0 12px 18px rgba(0,0,0,0.4))', zIndex: 39}} />
       </Show>
       {/* hook sticker */}
       <Show from={0} to={T(d, ['reveal'])}>
-        <div style={{position: 'absolute', left: 540, top: 330, transform: `translateX(-50%) scale(${sp(frame, 0.05)}) rotate(-2deg)`, background: L.bg, color: L.ink, fontFamily: FONT.body, fontWeight: 800, fontSize: 60, padding: '16px 34px', borderRadius: 18, whiteSpace: 'nowrap', boxShadow: '0 10px 30px rgba(0,0,0,0.25)', zIndex: 40}}>Grandparents, <span style={{color: L.forest}}>this one’s for you</span> 🎁</div>
+        <div style={{position: 'absolute', left: 540, top: 330, transform: `translateX(-50%) scale(${sp(frame, 0.05)}) rotate(-2deg)`, background: L.bg, color: L.ink, fontFamily: FONT.body, fontWeight: 800, fontSize: 60, padding: '16px 34px', borderRadius: 18, whiteSpace: 'nowrap', boxShadow: '0 10px 30px rgba(0,0,0,0.25)', zIndex: 40}}>{spec.sticker ? <>{spec.sticker[0]} <span style={{color: L.forest}}>{spec.sticker[1]}</span></> : <>Grandparents, <span style={{color: L.forest}}>this one’s for you</span> 🎁</>}</div>
       </Show>
       <Grain amount={0.05} vignette={0.25} />
-      <Pill text="AI host" at={0.2} x={90} y={1140} bg="rgba(31,74,50,0.75)" color={L.cream} size={28} font={FONT.body} />
+      <Pill text="AI host" at={0.2} x={90} y={1300} bg="rgba(31,74,50,0.75)" color={L.cream} size={28} font={FONT.body} />
       <Captions lines={d.lines} hideFrom={end} style={{font: FONT.body, size: 52, weight: 800, ...LIGHT_CAPTIONS, y: 1236}} />
       <EndCard at={end} theme={LIGHT_END} kicker="Cyber Week · up to" big="50% OFF" sub="Order early for Christmas" products={spec.endProducts} />
     </AbsoluteFill>
@@ -657,6 +673,8 @@ const InfoReel: React.FC<{spec: any; d: VideoData}> = ({spec, d}) => {
   const end = d.endCardStart;
   const q1 = T(d, ['q1']), offT = T(d, ['offer']), closeT = T(d, ['close']);
   const rows = spec.rows as {line: string; icon: string; title: string; sub: string}[];
+  const P = usePromo();
+  const ht = spec.hookText ?? ['Before your', 'benefits reset…'];
   return (
     <AbsoluteFill>
       <BrandBG />
@@ -665,13 +683,13 @@ const InfoReel: React.FC<{spec: any; d: VideoData}> = ({spec, d}) => {
       <Show from={0} to={q1 + 0.3}>
         <div style={{position: 'absolute', left: 90, top: 280, width: 900, height: 1060, borderRadius: 40, overflow: 'hidden', boxShadow: '0 24px 60px rgba(0,0,0,0.25)', transform: `scale(${t < q1 ? 1 : interpolate(frame, [fr(q1), fr(q1 + 0.3)], [1, 0.2], cl)})`, transformOrigin: '88% 8%'}}>
           <Sequence durationInFrames={fr(q1 + 0.3)}><OffthreadVideo src={src(spec.clips.a)} muted style={{width: 900, height: 1600, objectFit: 'cover', marginTop: -200}} /></Sequence>
-          <div style={{position: 'absolute', bottom: 0, width: '100%', padding: '30px 40px', background: 'linear-gradient(transparent, rgba(0,0,0,0.6))', color: '#fff', fontFamily: FONT.display, fontSize: 72, lineHeight: 1.05}}>Before your<br /><span style={{color: N.mustard}}>benefits reset…</span></div>
+          <div style={{position: 'absolute', top: 0, width: '100%', padding: '70px 40px 60px', background: 'linear-gradient(rgba(0,0,0,0.6), transparent)', color: '#fff', fontFamily: FONT.display, fontSize: 72, lineHeight: 1.05}}>{ht[0]}<br /><span style={{color: N.mustard}}>{ht[1]}</span></div>
         </div>
         <Pill text="YEAR-END CHECK" at={0.1} x={540} y={250} bg={N.forest} color={N.cream} size={44} center z={45} />
       </Show>
       {/* checklist */}
       <Show from={q1} to={offT}>
-        <div style={{position: 'absolute', top: 290, left: 80, fontFamily: FONT.display, fontSize: 76, color: N.ink, transform: `translateX(${(1 - sp(frame, q1)) * -700}px)`}}>Year-end checklist</div>
+        <div style={{position: 'absolute', top: 290, left: 80, fontFamily: FONT.display, fontSize: 62, color: N.ink, transform: `translateX(${(1 - sp(frame, q1)) * -700}px)`}}>{spec.listTitle ?? 'Year-end checklist'}</div>
         {rows.map((r, i) => {
           const a = T(d, [r.line]);
           const k = sp(frame, a, {damping: 13, stiffness: 170, mass: 0.7});
@@ -694,7 +712,7 @@ const InfoReel: React.FC<{spec: any; d: VideoData}> = ({spec, d}) => {
         <div style={{position: 'absolute', top: 290, width: '100%', textAlign: 'center', fontFamily: FONT.body, fontWeight: 800, fontSize: 44, letterSpacing: 4, color: L.forest}}>JOBST · SIGVARIS</div>
         <Cut p={spec.socks[0]} x={330} y={380} h={560} at={offT + 0.05} rot={-6} />
         <Cut p={spec.socks[1]} x={750} y={380} h={560} at={offT + 0.15} rot={6} />
-        <div style={{position: 'absolute', top: 960, width: '100%', textAlign: 'center', fontFamily: FONT.display, color: L.forest, fontSize: 108, transform: `scale(${sp(frame, T(d, ['offer', '$']))})`}}><span style={{display: 'inline-flex', gap: 16}}>SAVE UP TO <Odo value={spec.save} at={T(d, ['offer', '$'])} h={124} /></span></div>
+        <div style={{position: 'absolute', top: 960, width: '100%', textAlign: 'center', fontFamily: FONT.display, color: L.forest, fontSize: 108, transform: `scale(${sp(frame, spec.save ? T(d, ['offer', '$']) : offT + 0.3)})`}}><span style={{display: 'inline-flex', gap: 16}}>{spec.save ? <>SAVE UP TO <Odo value={spec.save} at={T(d, ['offer', '$'])} h={124} /></> : P.upTo}</span></div>
         {t >= closeT && <div style={{position: 'absolute', left: 90, top: 1100, width: 900, textAlign: 'center', fontFamily: FONT.body, fontWeight: 700, fontSize: 32, color: L.ink, opacity: sp(frame, closeT)}}>Backorders may happen during the year-end rush. Order early.</div>}
         <div style={{position: 'absolute', left: 80, top: 1160, width: 920, textAlign: 'center', fontFamily: FONT.body, fontWeight: 600, fontSize: 26, color: L.forest}}>May be covered by your health plan. Check with your provider.</div>
       </Show>
@@ -705,7 +723,7 @@ const InfoReel: React.FC<{spec: any; d: VideoData}> = ({spec, d}) => {
         </div>
       </Show>
       <Captions lines={d.lines} hideFrom={end} style={{font: FONT.body, size: 46, weight: 800, ...LIGHT_CAPTIONS, y: 1236}} maxChars={30} />
-      <EndCard at={end} theme={LIGHT_END} kicker="Use your benefits before year end" big={`UP TO $${spec.save}`} sub="off JOBST & Sigvaris" note="May be covered by your health plan. Check with your provider." products={spec.endProducts} />
+      <EndCard at={end} theme={LIGHT_END} kicker="Use your benefits before year end" big={spec.save ? `UP TO $${spec.save}` : P.big ?? '50% OFF'} sub="off JOBST & Sigvaris" note="May be covered by your health plan. Check with your provider." products={spec.endProducts} />
     </AbsoluteFill>
   );
 };
@@ -776,8 +794,10 @@ const SwipeReel: React.FC<{spec: any; d: VideoData}> = ({spec, d}) => {
   const t = frame / FPS;
   const end = d.endCardStart;
   const dateT = T(d, ['date']), aT = T(d, ['a']), bT = T(d, ['b']), askT = T(d, ['ask']), offT = T(d, ['offer']);
-  const decT = T(d, ['hook', 'dec']), noT = T(d, ['hook', 'still']);
+  const hs = spec.hooks ?? [{text: "IT'S\nDECEMBER", at: ['hook', 'dec']}, {text: 'NO TREE?!', at: ['hook', 'still']}];
+  const decT = T(d, hs[0].at), noT = T(d, hs[1].at);
   const A = spec.a, B = spec.b;
+  const P = usePromo();
   const shout = (txt: string, at: number, y: number, size: number, color: string, rot = -3) => {
     const s = slam(frame, at, 2.6);
     const df = frame - fr(at);
@@ -790,20 +810,20 @@ const SwipeReel: React.FC<{spec: any; d: VideoData}> = ({spec, d}) => {
       <HookClip spec={spec} d={d} />
       {/* HOOK: three hard cuts */}
       {t < decT && shout('WAIT!', 0, 620, 300, L.forest)}
-      {t >= decT && t < noT && shout("IT'S\nDECEMBER", decT, 540, 160, L.forest, 3)}
+      {t >= decT && t < noT && shout(hs[0].text, decT, 540, 160, L.forest, 3)}
       {t >= noT && t < dateT && (
         <>
-          {shout('NO TREE?!', noT, 420, 168, L.mustardDeep)}
-          <svg width={420} height={640} viewBox="0 0 100 150" style={{position: 'absolute', left: 330, top: 700, transform: `rotate(${Math.sin(t * 18) * 3}deg)`, zIndex: 35}}>
+          {shout(hs[1].text, noT, 420, hs[1].size ?? 168, L.mustardDeep)}
+          {spec.hookIcon ? <div style={{position: 'absolute', top: 760, width: '100%', textAlign: 'center', fontSize: 300, transform: `rotate(${Math.sin(t * 18) * 4}deg)`, zIndex: 35}}>{spec.hookIcon}</div> : <svg width={420} height={640} viewBox="0 0 100 150" style={{position: 'absolute', left: 330, top: 700, transform: `rotate(${Math.sin(t * 18) * 3}deg)`, zIndex: 35}}>
             <path d="M50 8 L78 58 L64 58 L88 98 L70 98 L94 138 L6 138 L30 98 L12 98 L36 58 L22 58 Z" fill="none" stroke={L.forest} strokeWidth={4} strokeDasharray="8 7" />
             <text x={50} y={110} textAnchor="middle" fontSize={44} fontFamily="Archivo Black" fill={L.forest}>?</text>
-          </svg>
+          </svg>}
         </>
       )}
       {/* DATE: app intro */}
       {t >= dateT && t < aT && (
         <>
-          {shout("LET'S\nSPEED-DATE", dateT, 470, 136, L.forest)}
+          {shout(spec.dateText ?? "LET'S\nSPEED-DATE", dateT, 470, 136, L.forest)}
           <div style={{position: 'absolute', left: 540, top: 900, transform: `translateX(-50%) scale(${0.5 + 0.5 * sp(frame, dateT + 0.15)}) rotate(${Math.sin(t * 9) * 6}deg)`, zIndex: 41}}><Heart size={300} color={L.mustard} /></div>
         </>
       )}
@@ -813,7 +833,7 @@ const SwipeReel: React.FC<{spec: any; d: VideoData}> = ({spec, d}) => {
       <SwipeCard photo={B.photo} name={B.name} sub={B.sub} accent={L.forest} dir={1} inAt={bT} outAt={askT - 0.35} chips={B.chips.map((c: any) => ({text: c.text, at: T(d, c.at)}))} />
       <HeartBurst at={askT - 0.25} x={540} y={800} />
       {t >= aT && t < askT && (
-        <div style={{position: 'absolute', top: 210, width: '100%', textAlign: 'center', fontFamily: FONT.display, fontSize: 64, color: L.forest, zIndex: 45}}>{t < bT ? 'TREE A' : 'TREE B'}</div>
+        <div style={{position: 'absolute', top: 210, width: '100%', textAlign: 'center', fontFamily: FONT.display, fontSize: 64, color: L.forest, zIndex: 45}}>{`${spec.cardLabel ?? 'TREE'} ${t < bT ? 'A' : 'B'}`}</div>
       )}
       {/* ASK */}
       {t >= askT && t < offT && (
@@ -841,8 +861,8 @@ const SwipeReel: React.FC<{spec: any; d: VideoData}> = ({spec, d}) => {
           })}
           <div style={{position: 'absolute', left: 540, top: 930, transform: `translateX(-50%) scale(${sp(frame, offT + 0.3) * (1 + 0.08 * Math.exp(-((t % 0.469) / 0.1)))})`, zIndex: 40}}><Heart size={200} color={L.mustard} /></div>
           {shout("IT'S A DEAL!", offT, 300, 128, L.mustardDeep)}
-          {shout('UP TO 50% OFF', T(d, ['offer', 'up']), 480, 104, L.forest, 2)}
-          {t >= T(d, ['offer', '$']) && <div style={{position: 'absolute', left: 540, top: 660, transform: `translateX(-50%) scale(${slam(frame, T(d, ['offer', '$']), 1.8).s})`, background: L.forest, color: L.cream, fontFamily: FONT.display, fontSize: 60, padding: '12px 36px', borderRadius: 999, whiteSpace: 'nowrap', display: 'flex', gap: 14, alignItems: 'center', zIndex: 45}}>SAVE UP TO <Odo value={spec.save} at={T(d, ['offer', '$'])} h={70} /></div>}
+          {shout(P.upTo, T(d, ['offer', 'up']), 480, 104, L.forest, 2)}
+          {spec.save && t >= T(d, ['offer', '$']) && <div style={{position: 'absolute', left: 540, top: 660, transform: `translateX(-50%) scale(${slam(frame, T(d, ['offer', '$']), 1.8).s})`, background: L.forest, color: L.cream, fontFamily: FONT.display, fontSize: 60, padding: '12px 36px', borderRadius: 999, whiteSpace: 'nowrap', display: 'flex', gap: 14, alignItems: 'center', zIndex: 45}}>SAVE UP TO <Odo value={spec.save} at={T(d, ['offer', '$'])} h={70} /></div>}
           <Confetti at={offT + 0.3} />
         </>
       )}
@@ -853,10 +873,199 @@ const SwipeReel: React.FC<{spec: any; d: VideoData}> = ({spec, d}) => {
   );
 };
 
+// ---------- 7. SHOWCASE (stage | polaroid | quiz) ----------
+//   stage    - calm: numbered serif titles, products on a white stage card (lighting, cozy)
+//   polaroid - playful: problem question, then a polaroid thrown onto a growing pile (kids)
+//   quiz     - question bubble, then the answer card flips over (pick the right size)
+type ShowItem = {line: string; label: string; q?: string; ansAt?: At; src: string; h?: number; chips?: {text: string; at: At}[]; tint?: string};
+const Snow: React.FC<{n?: number; color?: string; op?: number}> = ({n = 40, color = '#fff', op = 0.8}) => {
+  const frame = useCurrentFrame();
+  return (
+    <AbsoluteFill style={{pointerEvents: 'none', zIndex: 70}}>
+      {[...Array(n)].map((_, i) => {
+        const sp2 = 1.2 + random(`v${i}`) * 2.2;
+        const y = ((random(`y${i}`) * 2000 + frame * sp2) % 2000) - 60;
+        const x = random(`x${i}`) * 1080 + Math.sin(frame / 30 + i) * 18;
+        const r = 3 + random(`r${i}`) * 7;
+        return <div key={i} style={{position: 'absolute', left: x, top: y, width: r, height: r, borderRadius: 99, background: color, opacity: op * (0.4 + random(`o${i}`) * 0.6), filter: r > 7 ? 'blur(1.5px)' : undefined}} />;
+      })}
+    </AbsoluteFill>
+  );
+};
+const ShowReel: React.FC<{spec: any; d: VideoData}> = ({spec, d}) => {
+  const frame = useCurrentFrame();
+  const t = frame / FPS;
+  const end = d.endCardStart;
+  const P = usePromo();
+  const items = spec.items as ShowItem[];
+  const v = (spec.variant ?? 'stage') as 'stage' | 'polaroid' | 'quiz';
+  const offT = T(d, ['offer']);
+  const first = T(d, [items[0].line]);
+  const serif = v === 'stage';
+  const hl = (spec.hookLines ?? []) as {text: string; at?: At; size?: number}[];
+  return (
+    <AbsoluteFill>
+      <BrandBG />
+      {v === 'stage' && <AbsoluteFill style={{background: `radial-gradient(circle at 50% 40%, rgba(224,165,38,${0.10 + 0.05 * Math.sin(t * 2)}), transparent 60%)`}} />}
+      <HookClip spec={spec} d={d} />
+      {/* hook headline */}
+      <Show from={0} to={first}>
+        {!spec.hookClip && items.map((it, i) => <Cut key={i} p={it.src} x={[230, 540, 850][i % 3]} y={880 - (i === 1 ? 40 : 0)} h={260} w={300} at={0.25 + i * 0.15} rot={(i - 1) * 6} z={10} />)}
+        {hl.map((h, i) => {
+          const at = h.at ? T(d, h.at) : 0.05 + i * 0.3;
+          if (t < at) return null;
+          const k = slam(frame, at, 1.9);
+          return <div key={i} style={{position: 'absolute', top: (spec.hookY ?? 330) + hl.slice(0, i).reduce((a, x) => a + (x.size ?? 130) * 1.04 * x.text.split('\n').length + 20, 0), width: '100%', textAlign: 'center', fontFamily: serif ? FONT.serif : FONT.display, fontWeight: serif ? 700 : undefined, fontStyle: serif && i % 2 ? 'italic' : 'normal', fontSize: h.size ?? 130, lineHeight: 1, color: i % 2 ? L.mustardDeep : L.forest, transform: `scale(${k.s}) rotate(${serif ? 0 : i % 2 ? 2 : -2}deg)`, opacity: k.o, whiteSpace: 'pre', zIndex: 40, textShadow: spec.hookClip ? '0 4px 24px rgba(244,239,231,0.9)' : undefined}}>{h.text}</div>;
+        })}
+      </Show>
+      {items.map((it, i) => {
+        const a = T(d, [it.line]);
+        const b = i + 1 < items.length ? T(d, [items[i + 1].line]) : offT;
+        const ans = it.ansAt ? T(d, it.ansAt) : a;
+        if (v === 'polaroid') {
+          // the pile: earlier polaroids stay, smaller, behind the new one
+          const pile = items.slice(0, i);
+          return (
+            <Show key={it.line} from={a} to={b}>
+              {pile.map((pp, j) => (
+                <div key={j} style={{position: 'absolute', left: 300 + j * 250, top: 1310, width: 220, height: 250, background: L.white, padding: 14, transform: `rotate(${j % 2 ? 7 : -8}deg)`, boxShadow: '0 10px 24px rgba(31,74,50,0.25)', zIndex: 5}}>
+                  <div style={{width: '100%', height: 180, background: pp.tint ?? L.sage, display: 'flex', alignItems: 'center', justifyContent: 'center'}}><Img src={src(pp.src)} style={{maxWidth: '92%', maxHeight: 165, objectFit: 'contain'}} /></div>
+                  <div style={{fontFamily: 'Caveat', fontWeight: 700, fontSize: 30, color: L.ink, textAlign: 'center'}}>{pp.label}</div>
+                </div>
+              ))}
+              {it.q && t < ans && <GlitchText text={it.q.toUpperCase().replace(' ', '\n')} at={a} size={Math.min(170, Math.floor(1250 / Math.max(...it.q.split(' ').map((w) => w.length))))} y={480} color={L.mustardDeep} burst={0.25} />}
+              {t >= ans && (() => {
+                const k = sp(frame, ans, {damping: 12, stiffness: 140, mass: 0.9});
+                const rot = (i % 2 ? 4 : -4) + (1 - k) * (i % 2 ? 30 : -30);
+                return (
+                  <div style={{position: 'absolute', left: 140, top: 300, width: 800, height: 860, background: L.white, padding: 30, transform: `translate(${(1 - k) * (i % 2 ? 900 : -900)}px, ${(1 - k) * -200}px) rotate(${rot}deg)`, boxShadow: '0 30px 60px rgba(31,74,50,0.3)', zIndex: 30}}>
+                    <div style={{position: 'relative', width: '100%', height: 650, background: it.tint ?? L.sage, overflow: 'hidden'}}>
+                      <AbsoluteFill style={{background: 'radial-gradient(circle at 50% 60%, rgba(255,255,255,0.7), transparent 65%)'}} />
+                      <Img src={src(it.src)} style={{position: 'absolute', left: '50%', bottom: 30, height: it.h ?? 560, maxWidth: 700, objectFit: 'contain', transform: 'translateX(-50%)', filter: 'drop-shadow(0 20px 18px rgba(0,0,0,0.3))'}} />
+                    </div>
+                    <div style={{fontFamily: 'Caveat', fontWeight: 700, fontSize: 92, color: L.ink, textAlign: 'center', lineHeight: 1.3}}>{it.label}</div>
+                    <div style={{position: 'absolute', left: 330, top: -26, width: 140, height: 52, background: 'rgba(224,165,38,0.75)', transform: 'rotate(-3deg)'}} />
+                  </div>
+                );
+              })()}
+              {(it.chips ?? []).map((c, j) => <Pill key={c.text} text={c.text} at={T(d, c.at)} x={j % 2 ? 560 : 120} y={1080 + j * 92} bg={L.forest} color={L.cream} size={44} rot={j % 2 ? 3 : -3} z={45} />)}
+            </Show>
+          );
+        }
+        if (v === 'quiz') {
+          const flip = interpolate(frame, [fr(ans), fr(ans + 0.45)], [0, 180], cl);
+          return (
+            <Show key={it.line} from={a} to={b}>
+              <div style={{position: 'absolute', top: 250, width: '100%', textAlign: 'center', fontFamily: FONT.body, fontWeight: 800, fontSize: 40, letterSpacing: 4, color: L.forest}}>{`ROOM ${i + 1} OF ${items.length}`}</div>
+              <div style={{position: 'absolute', left: 120, top: 330, width: 840, height: 860, perspective: 1800, zIndex: 30, transform: `scale(${sp(frame, a)})`}}>
+                <div style={{position: 'absolute', inset: 0, transformStyle: 'preserve-3d', transform: `rotateY(${flip}deg)`}}>
+                  <div style={{position: 'absolute', inset: 0, backfaceVisibility: 'hidden', borderRadius: 48, background: L.forest, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', boxShadow: '0 30px 60px rgba(31,74,50,0.3)'}}>
+                    <div style={{fontSize: 220}}>{(spec.icons ?? [])[i] ?? '❓'}</div>
+                    <div style={{fontFamily: FONT.display, fontSize: 96, color: L.cream, textAlign: 'center', lineHeight: 1.05, padding: '0 40px', whiteSpace: 'pre'}}>{(it.q ?? '').toUpperCase().replace(' ', '\n')}</div>
+                  </div>
+                  <div style={{position: 'absolute', inset: 0, backfaceVisibility: 'hidden', transform: 'rotateY(180deg)', borderRadius: 48, background: L.white, overflow: 'hidden', boxShadow: '0 30px 60px rgba(31,74,50,0.3)', border: `8px solid ${L.mustard}`}}>
+                    <AbsoluteFill style={{background: `radial-gradient(circle at 50% 55%, ${L.sage}, ${L.white} 70%)`}} />
+                    <Img src={src(it.src)} style={{position: 'absolute', left: '50%', top: 40, height: it.h ?? 640, maxWidth: 760, objectFit: 'contain', transform: 'translateX(-50%)', filter: 'drop-shadow(0 20px 18px rgba(0,0,0,0.3))'}} />
+                    <div style={{position: 'absolute', bottom: 0, width: '100%', background: L.forest, color: L.cream, fontFamily: FONT.display, fontSize: 64, textAlign: 'center', padding: '14px 0 18px'}}>{it.label}</div>
+                  </div>
+                </div>
+              </div>
+              {t >= ans + 0.4 && <div style={{position: 'absolute', right: 80, top: 290, zIndex: 45, transform: `scale(${slam(frame, ans + 0.4, 2).s}) rotate(10deg)`, width: 150, height: 150, borderRadius: 999, background: L.mustard, display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: `0 8px 0 ${L.forest}`}}><svg width={90} height={90} viewBox="0 0 80 80"><path d="M18 42 L34 58 L62 26" stroke={L.forestDeep} strokeWidth={11} fill="none" strokeLinecap="round" /></svg></div>}
+            </Show>
+          );
+        }
+        // stage
+        const k = sp(frame, a, {damping: 16, stiffness: 110, mass: 1});
+        const kb = interpolate(frame, [fr(a), fr(b)], [1, 1.06], cl);
+        return (
+          <Show key={it.line} from={a} to={b}>
+            <div style={{position: 'absolute', top: 270, width: '100%', textAlign: 'center', opacity: k}}>
+              <div style={{fontFamily: FONT.body, fontWeight: 800, fontSize: 38, letterSpacing: 6, color: L.mustardDeep}}>{`0${i + 1}`}</div>
+              <div style={{fontFamily: FONT.serif, fontWeight: 700, fontSize: Math.min(104, Math.floor(1700 / it.label.length)), color: L.forest, lineHeight: 1.05, transform: `translateY(${(1 - k) * 40}px)`}}>{it.label}</div>
+            </div>
+            <div style={{position: 'absolute', left: 90, top: 470, width: 900, height: 700, borderRadius: 56, background: 'rgba(255,255,255,0.78)', border: `3px solid ${L.white}`, boxShadow: '0 30px 70px rgba(31,74,50,0.16)', overflow: 'hidden', transform: `translateY(${(1 - k) * 120}px)`, opacity: k}}>
+              <AbsoluteFill style={{background: `radial-gradient(circle at 50% 70%, rgba(224,165,38,0.22), transparent 60%)`}} />
+              <Img src={src(it.src)} style={{position: 'absolute', left: '50%', bottom: 30, height: it.h ?? 620, maxWidth: 840, objectFit: 'contain', transform: `translateX(-50%) scale(${kb})`, transformOrigin: '50% 100%', filter: 'drop-shadow(0 24px 20px rgba(31,74,50,0.25))'}} />
+            </div>
+            {(it.chips ?? []).map((c, j) => <Pill key={c.text} text={c.text} at={T(d, c.at)} x={j % 2 ? 520 : 110} y={1080 + j * 0} bg={L.forest} color={L.cream} size={40} rot={0} z={45} />)}
+          </Show>
+        );
+      })}
+      {/* offer */}
+      <Show from={offT} to={end}>
+        <BrandBG flip />
+        <div style={{position: 'absolute', top: 300, width: '100%', textAlign: 'center', fontFamily: FONT.body, fontWeight: 800, letterSpacing: 4, color: L.ink, fontSize: 46, opacity: sp(frame, offT)}}>{(P.kicker ?? 'Christmas sale · up to').toUpperCase()}</div>
+        <div style={{position: 'absolute', top: 360, width: '100%', textAlign: 'center', fontFamily: serif ? FONT.serif : FONT.display, fontWeight: serif ? 700 : undefined, color: L.forest, fontSize: serif ? 170 : 190, lineHeight: 1, transform: `scale(${slam(frame, offT + 0.1, 1.8).s})`}}>{P.big ?? `${P.pct} OFF`}</div>
+        {items.map((it, i) => <Cut key={i} p={it.src} x={items.length === 2 ? [340, 740][i] : [220, 540, 860][i % 3]} y={680 + (i === 1 ? -30 : 20)} h={items.length > 3 ? 300 : 400} w={items.length > 2 ? 300 : 420} at={offT + 0.3 + i * 0.12} rot={(i - 1) * 5} />)}
+        {spec.offerPill && <Pill text={spec.offerPill} at={offT + 0.8} x={540} y={1100} bg={L.mustard} color={L.forestDeep} size={52} center z={45} />}
+      </Show>
+      {spec.snow && <Snow n={34} color={L.white} op={0.7} />}
+      <Grain amount={0.04} vignette={0.08} />
+      <Captions lines={d.lines} hideFrom={end} style={{font: FONT.body, size: 50, weight: 800, ...LIGHT_CAPTIONS, y: 1236}} />
+      <EndCard at={end} theme={LIGHT_END} kicker="Christmas sale · up to" big="25% OFF" sub="Order early" products={spec.endProducts} />
+    </AbsoluteFill>
+  );
+};
+
+// ---------- 8. GREETING (host or footage, warm frame, serif type) ----------
+const GreetingReel: React.FC<{spec: any; d: VideoData}> = ({spec, d}) => {
+  const frame = useCurrentFrame();
+  const t = frame / FPS;
+  const end = d.endCardStart;
+  const P = usePromo();
+  const g = spec.greet as {clip: string; start?: number; pos?: string; lines: {text: string; at: At; until?: At; size?: number; italic?: boolean}[]; products?: {srcs: string[]; at: At; until?: At}; offerAt?: At; endTitle: string; endSub: string; sell?: boolean};
+  const zoom = 1.04 + interpolate(frame, [0, fr(end)], [0, 0.08], cl);
+  return (
+    <AbsoluteFill style={{background: L.forestDeep}}>
+      <AbsoluteFill style={{overflow: 'hidden'}}>
+        <OffthreadVideo src={src(g.clip)} muted startFrom={fr(g.start ?? 0)} style={{width: 1080, height: 1920, objectFit: 'cover', objectPosition: g.pos ?? '50% 50%', transform: `scale(${zoom})`}} />
+      </AbsoluteFill>
+      <AbsoluteFill style={{background: 'linear-gradient(rgba(20,53,35,0.55), rgba(20,53,35,0) 38%, rgba(20,53,35,0) 62%, rgba(20,53,35,0.5))'}} />
+      {/* warm cream frame */}
+      <AbsoluteFill style={{border: `26px solid ${L.bg}`, borderRadius: 0, boxShadow: `inset 0 0 0 4px ${L.mustard}`, zIndex: 60}} />
+      <Snow n={46} color="#fff" op={0.85} />
+      {g.lines.map((l, i) => {
+        const a = T(d, l.at);
+        const b = l.until ? T(d, l.until) : end;
+        if (t < a || t >= b) return null;
+        const k = sp(frame, a, {damping: 18, stiffness: 90, mass: 1});
+        const out = interpolate(frame, [fr(b) - 8, fr(b)], [1, 0], cl);
+        return <div key={i} style={{position: 'absolute', top: 280 + (l.size ? 0 : 0) + i * 0, width: '100%', textAlign: 'center', padding: '0 70px', boxSizing: 'border-box', fontFamily: 'DM Serif Display', fontStyle: l.italic ? 'italic' : 'normal', fontSize: l.size ?? 112, lineHeight: 1.04, color: '#fff', textShadow: '0 6px 30px rgba(0,0,0,0.45)', opacity: k * out, transform: `translateY(${(1 - k) * 40}px)`, whiteSpace: 'pre-line', zIndex: 50}}>{l.text}</div>;
+      })}
+      {g.products && t >= T(d, g.products.at) && t < (g.products.until ? T(d, g.products.until) : end) && (
+        <div style={{position: 'absolute', left: 60, right: 60, top: 1000, height: 220, display: 'flex', justifyContent: 'center', gap: 16, zIndex: 52}}>
+          {g.products.srcs.map((p, i) => {
+            const k = sp(frame, T(d, g.products!.at) + i * 0.12);
+            return <div key={i} style={{width: 180, height: 200, borderRadius: 28, background: 'rgba(255,255,255,0.92)', display: 'flex', alignItems: 'center', justifyContent: 'center', transform: `translateY(${(1 - k) * 300}px) rotate(${(i % 2 ? 3 : -3)}deg)`, boxShadow: '0 12px 28px rgba(0,0,0,0.3)'}}><Img src={src(p)} style={{maxWidth: 160, maxHeight: 175, objectFit: 'contain'}} /></div>;
+          })}
+        </div>
+      )}
+      {g.offerAt && t >= T(d, g.offerAt) && t < end && <Pill text={P.upTo} at={T(d, g.offerAt)} x={540} y={560} bg={L.mustard} color={L.forestDeep} size={78} center z={55} />}
+      {g.sell === false && <Img src={src(LOGO.white)} style={{position: 'absolute', left: 540, top: 1440, height: 80, transform: 'translateX(-50%)', zIndex: 55, opacity: sp(frame, 0.4)}} />}
+      {spec.host !== false && <Pill text="AI host" at={0.2} x={70} y={1150} bg="rgba(31,74,50,0.75)" color={L.cream} size={28} font={FONT.body} z={55} />}
+      <Captions lines={d.lines} hideFrom={end} style={{font: FONT.body, size: 50, weight: 800, ...LIGHT_CAPTIONS, y: 1236}} />
+      {g.sell ? (
+        <EndCard at={end} theme={LIGHT_END} kicker="Christmas sale · up to" big="25% OFF" sub="Order early" products={spec.endProducts} />
+      ) : (
+        t >= end && (
+          <AbsoluteFill style={{zIndex: 80, clipPath: `circle(${interpolate(frame, [fr(end), fr(end + 0.35)], [0, 130], cl)}% at 50% 45%)`}}>
+            <BrandBG flip />
+            <Snow n={30} color={L.sageDeep} op={0.9} />
+            <Img src={src(LOGO.full)} style={{position: 'absolute', left: 540, top: 420, height: 130, transform: `translateX(-50%) scale(${sp(frame, end + 0.1)})`}} />
+            <div style={{position: 'absolute', top: 640, width: '100%', textAlign: 'center', fontFamily: 'DM Serif Display', fontSize: 150, lineHeight: 1, color: L.forest, whiteSpace: 'pre-line', transform: `scale(${0.7 + 0.3 * sp(frame, end + 0.2)})`}}>{g.endTitle}</div>
+            <div style={{position: 'absolute', top: 990, width: '100%', textAlign: 'center', fontFamily: 'DM Serif Display', fontStyle: 'italic', fontSize: 60, color: L.mustardDeep, opacity: sp(frame, end + 0.4)}}>{g.endSub}</div>
+            <div style={{position: 'absolute', top: 1120, width: '100%', textAlign: 'center', fontFamily: FONT.body, fontWeight: 800, fontSize: 44, letterSpacing: 2, color: L.forest, opacity: sp(frame, end + 0.55)}}>{BRAND.domain}</div>
+          </AbsoluteFill>
+        )
+      )}
+    </AbsoluteFill>
+  );
+};
+
 // ---------- router ----------
 export const makeDec = (spec: any, d: VideoData) => {
-  const C = {glitch: GlitchReel, split: SplitReel, ba: BAReel, gta: GtaReel, game3d: GameReel, swipe: SwipeReel, ugc: UgcReel, info: InfoReel}[spec.style as string] as React.FC<{spec: any; d: VideoData}>;
-  const Comp: React.FC = () => <BgVariant.Provider value={spec.bgVariant ?? 0}><C spec={spec} d={d} /></BgVariant.Provider>;
+  const C = {glitch: GlitchReel, split: SplitReel, ba: BAReel, gta: GtaReel, game3d: GameReel, swipe: SwipeReel, ugc: UgcReel, info: InfoReel, show: ShowReel, greet: GreetingReel}[spec.style as string] as React.FC<{spec: any; d: VideoData}>;
+  const Comp: React.FC = () => <PromoCtx.Provider value={spec.promo ?? {}}><BgVariant.Provider value={spec.bgVariant ?? 0}><C spec={spec} d={d} /></BgVariant.Provider></PromoCtx.Provider>;
   return Comp;
 };
 
